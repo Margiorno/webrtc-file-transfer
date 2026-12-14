@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { roomApiService } from "../services/RoomApiService";
 import { signalingService } from "../services/SignalingService";
-import { webRtcService } from "../services/WebRtcService";
+import { webRtcService, type ReceivedFile } from "../services/WebRtcService";
 import type {
   ClientId,
   ClientSecret,
@@ -31,6 +31,7 @@ export function useRoomSession() {
   const [guestTwoFactorOptions, setGuestTwoFactorOptions] = useState<string[]>(
     [],
   );
+  const [receivedFile, setReceivedFile] = useState<ReceivedFile | null>(null);
 
   useEffect(() => {
     const unsubscribe = signalingService.onMessage((msg) => {
@@ -88,6 +89,13 @@ export function useRoomSession() {
       webRtcService.startAsHost();
     }
   }, [role, roomState]);
+
+  useEffect(() => {
+    webRtcService.onFileReceived = setReceivedFile;
+    return () => {
+      webRtcService.onFileReceived = null;
+    };
+  }, []);
 
   const clearError = () => setError(null);
 
@@ -194,6 +202,10 @@ export function useRoomSession() {
     }
   };
 
+  const sendFile = (file: File) => {
+    webRtcService.sendFile(file);
+  };
+
   const leaveRoom = () => {
     webRtcService.close();
     signalingService.disconnect();
@@ -207,6 +219,7 @@ export function useRoomSession() {
     setGuestMetadata(null);
     setHostTwoFactorCode(null);
     setGuestTwoFactorOptions([]);
+    setReceivedFile(null);
   };
 
   return {
@@ -224,5 +237,7 @@ export function useRoomSession() {
     resolveJoin,
     submit2FA,
     leaveRoom,
+    receivedFile,
+    sendFile,
   };
 }
