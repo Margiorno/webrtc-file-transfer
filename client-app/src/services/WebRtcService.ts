@@ -19,6 +19,7 @@ export class WebRtcService {
   private incomingMeta: { name: string; size: number } | null = null;
   private receivedChunks: ArrayBuffer[] = [];
   private receivedBytes = 0;
+  private receiveStart = 0;
   onFileReceived: ((file: ReceivedFile) => void) | null = null;
 
   constructor(sendSignal: (type: SignalType, payload: unknown) => void) {
@@ -57,6 +58,7 @@ export class WebRtcService {
         this.incomingMeta = JSON.parse(event.data);
         this.receivedChunks = [];
         this.receivedBytes = 0;
+        this.receiveStart = performance.now();
         console.log("[WebRTC] incoming file:", this.incomingMeta);
         return;
       }
@@ -80,7 +82,9 @@ export class WebRtcService {
         file.size,
         "B in",
         this.receivedChunks.length,
-        "chunks",
+        "chunks,",
+        Math.round(performance.now() - this.receiveStart),
+        "ms",
       );
       this.receivedChunks = [];
       this.receivedBytes = 0;
