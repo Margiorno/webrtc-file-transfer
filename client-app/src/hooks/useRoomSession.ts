@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { roomApiService } from "../services/RoomApiService";
 import { signalingService } from "../services/SignalingService";
+import { webRtcService } from "../services/WebRtcService";
 import type {
   ClientId,
   ClientSecret,
@@ -66,10 +67,27 @@ export function useRoomSession() {
       if (msg.type === "ERROR") {
         setError("Signaling error occurred in room session.");
       }
+
+      if (msg.type === "SDP_OFFER") {
+        webRtcService.handleOffer(msg.payload as RTCSessionDescriptionInit);
+      }
+
+      if (msg.type === "SDP_ANSWER") {
+        webRtcService.handleAnswer(msg.payload as RTCSessionDescriptionInit);
+      }
+
+      if (msg.type === "ICE_CANDIDATE") {
+        webRtcService.handleIceCandidate(msg.payload as RTCIceCandidateInit);
+      }
     });
 
     return () => unsubscribe();
   }, []);
+  useEffect(() => {
+    if (role === "HOST" && roomState === "ACTIVE") {
+      webRtcService.startAsHost();
+    }
+  }, [role, roomState]);
 
   const clearError = () => setError(null);
 
@@ -177,6 +195,7 @@ export function useRoomSession() {
   };
 
   const leaveRoom = () => {
+    webRtcService.close();
     signalingService.disconnect();
     sessionStorage.clear();
     setError(null);
