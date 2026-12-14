@@ -49,7 +49,7 @@ export function HostApprovalStep({
               System
             </span>
             <span className="font-mono text-sm font-bold text-stone-900">
-              {guestMetadata.os ?? 'Unknown'}
+              {guestMetadata.operatingSystem ?? 'Unknown'}
             </span>
           </div>
           <div className="bg-stone-50 p-4 rounded-2xl border border-stone-200 text-center">

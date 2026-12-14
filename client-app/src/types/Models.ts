@@ -14,9 +14,13 @@ export type RoomState =
 
 export interface DeviceMetadata {
   deviceType?: string;
-  os?: string;
+  operatingSystem?: string;
   browser?: string;
-  rawUserAgent?: string;
+}
+
+export interface GuestJoinRequestedPayload {
+  guestId: ClientId;
+  deviceMetadata: DeviceMetadata;
 }
 
 // REST Responses
