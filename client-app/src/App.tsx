@@ -1,6 +1,6 @@
-import { LobbyView } from './components/LobbyView';
-import { RoomView } from './components/RoomView';
-import { useRoomSession } from './hooks/useRoomSession';
+import { LobbyView } from "./components/LobbyView";
+import { RoomView } from "./components/RoomView";
+import { useRoomSession } from "./hooks/useRoomSession";
 
 function App() {
   const session = useRoomSession();
@@ -24,8 +24,18 @@ function App() {
         {session.error && (
           <div className="mb-6 p-4 rounded-2xl bg-red-50 border border-red-200 text-red-900 flex items-start justify-between gap-3 animate-fade-in">
             <div className="flex items-center gap-3 text-sm font-medium">
-              <svg className="w-5 h-5 text-red-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              <svg
+                className="w-5 h-5 text-red-600 shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                />
               </svg>
               <span>{session.error}</span>
             </div>
@@ -51,6 +61,8 @@ function App() {
             onResolveJoin={session.resolveJoin}
             onSubmit2FA={session.submit2FA}
             onLeaveRoom={session.leaveRoom}
+            receivedFile={session.receivedFile}
+            onSendFile={session.sendFile}
           />
         ) : (
           <LobbyView

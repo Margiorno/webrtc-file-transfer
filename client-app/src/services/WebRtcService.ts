@@ -2,10 +2,18 @@ import { signalingService } from "./SignalingService";
 
 type SignalType = "SDP_OFFER" | "SDP_ANSWER" | "ICE_CANDIDATE";
 
+export interface ReceivedFile {
+  name: string;
+  size: number;
+  url: string;
+}
+
 export class WebRtcService {
   private pc: RTCPeerConnection | null = null;
   private channel: RTCDataChannel | null = null;
   private sendSignal: (type: SignalType, payload: unknown) => void;
+  private incomingMeta: { name: string; size: number } | null = null;
+  onFileReceived: ((file: ReceivedFile) => void) | null = null;
 
   constructor(sendSignal: (type: SignalType, payload: unknown) => void) {
     this.sendSignal = sendSignal;
@@ -31,14 +39,35 @@ export class WebRtcService {
 
   private setupChannel(channel: RTCDataChannel) {
     this.channel = channel;
+    channel.binaryType = "arraybuffer";
 
     channel.onopen = () => {
       console.log("[WebRTC] DataChannel open");
-      channel.send("hello");
     };
 
     channel.onmessage = (event) => {
-      console.log("[WebRTC] received:", event.data);
+      if (typeof event.data === "string") {
+        this.incomingMeta = JSON.parse(event.data);
+        console.log("[WebRTC] incoming file:", this.incomingMeta);
+        return;
+      }
+
+      const buffer = event.data as ArrayBuffer;
+      const file: ReceivedFile = {
+        name: this.incomingMeta?.name ?? "file",
+        size: buffer.byteLength,
+        url: URL.createObjectURL(new Blob([buffer])),
+      };
+      console.log("[WebRTC] file received:", file.name, file.size, "B");
+      this.onFileReceived?.(file);
+    };
+
+    channel.onerror = (event) => {
+      console.error("[WebRTC] DataChannel error:", event);
+    };
+
+    channel.onclose = () => {
+      console.log("[WebRTC] DataChannel closed");
     };
   }
 
@@ -64,6 +93,25 @@ export class WebRtcService {
 
   async handleIceCandidate(candidate: RTCIceCandidateInit) {
     await this.pc?.addIceCandidate(candidate);
+  }
+
+  async sendFile(file: File) {
+    if (!this.channel || this.channel.readyState !== "open") {
+      console.error("[WebRTC] DataChannel is not open");
+      return;
+    }
+
+    console.log("[WebRTC] sending file:", file.name, file.size, "B");
+    this.channel.send(JSON.stringify({ name: file.name, size: file.size }));
+
+    const buffer = await file.arrayBuffer();
+    const start = performance.now();
+    this.channel.send(buffer);
+    console.log(
+      "[WebRTC] send() returned after",
+      Math.round(performance.now() - start),
+      "ms",
+    );
   }
 
   close() {

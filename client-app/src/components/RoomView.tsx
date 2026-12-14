@@ -1,11 +1,18 @@
-import type { DeviceMetadata, JoinDecision, RoomCode, RoomState } from '../types/Models';
-import { WaitingForGuestStep } from './room/WaitingForGuestStep';
-import { HostApprovalStep } from './room/HostApprovalStep';
-import { TwoFactorStep } from './room/TwoFactorStep';
-import { RoomStatusBanner } from './room/RoomStatusBanner';
+import type {
+  DeviceMetadata,
+  JoinDecision,
+  RoomCode,
+  RoomState,
+} from "../types/Models";
+import { WaitingForGuestStep } from "./room/WaitingForGuestStep";
+import { HostApprovalStep } from "./room/HostApprovalStep";
+import { TwoFactorStep } from "./room/TwoFactorStep";
+import { RoomStatusBanner } from "./room/RoomStatusBanner";
+import { TransferStep } from './room/TransferStep';
+import type { ReceivedFile } from '../services/WebRtcService';
 
 interface RoomViewProps {
-  role: 'HOST' | 'GUEST';
+  role: "HOST" | "GUEST";
   roomCode: RoomCode;
   roomState: RoomState;
   isLoading: boolean;
@@ -15,6 +22,8 @@ interface RoomViewProps {
   onResolveJoin: (decision: JoinDecision) => void;
   onSubmit2FA: (selectedCode: string) => void;
   onLeaveRoom: () => void;
+  receivedFile: ReceivedFile | null;
+  onSendFile: (file: File) => void;
 }
 
 export function RoomView({
@@ -28,12 +37,14 @@ export function RoomView({
   onResolveJoin,
   onSubmit2FA,
   onLeaveRoom,
+  receivedFile,
+  onSendFile,
 }: RoomViewProps) {
   const renderStepContent = () => {
     switch (roomState) {
-      case 'WAITING_FOR_GUEST':
+      case "WAITING_FOR_GUEST":
         return <WaitingForGuestStep roomCode={roomCode} />;
-      case 'PENDING_HOST_APPROVAL':
+      case "PENDING_HOST_APPROVAL":
         return (
           <HostApprovalStep
             role={role}
@@ -42,7 +53,7 @@ export function RoomView({
             onResolveJoin={onResolveJoin}
           />
         );
-      case 'PENDING_2FA':
+      case "PENDING_2FA":
         return (
           <TwoFactorStep
             role={role}
@@ -52,13 +63,23 @@ export function RoomView({
             onSubmit2FA={onSubmit2FA}
           />
         );
-      case 'ACTIVE':
-      case 'CLOSED':
+      case "ACTIVE":
+        return (
+          <div className="space-y-6">
+            <RoomStatusBanner state={roomState} onLeaveRoom={onLeaveRoom} />
+            <TransferStep
+              role={role}
+              receivedFile={receivedFile}
+              onSendFile={onSendFile}
+            />
+          </div>
+        );
+      case "CLOSED":
         return <RoomStatusBanner state={roomState} onLeaveRoom={onLeaveRoom} />;
     }
   };
 
-  const isHost = role === 'HOST';
+  const isHost = role === "HOST";
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -67,13 +88,15 @@ export function RoomView({
           <span
             className={`px-3.5 py-1.5 text-xs font-bold tracking-widest uppercase rounded-xl ${
               isHost
-                ? 'bg-stone-900 text-stone-50'
-                : 'bg-amber-900 text-amber-50'
+                ? "bg-stone-900 text-stone-50"
+                : "bg-amber-900 text-amber-50"
             }`}
           >
-            {isHost ? 'Host Session' : 'Guest Session'}
+            {isHost ? "Host Session" : "Guest Session"}
           </span>
-          <span className="text-sm font-mono font-bold text-stone-400">#{roomCode}</span>
+          <span className="text-sm font-mono font-bold text-stone-400">
+            #{roomCode}
+          </span>
         </div>
 
         <button
