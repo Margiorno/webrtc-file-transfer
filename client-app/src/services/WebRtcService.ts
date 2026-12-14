@@ -9,6 +9,8 @@ export interface ReceivedFile {
 }
 
 const CHUNK_SIZE = 16 * 1024;
+const BUFFER_HIGH = 8 * 1024 * 1024;
+const BUFFER_LOW = 1024 * 1024;
 
 export class WebRtcService {
   private pc: RTCPeerConnection | null = null;
@@ -44,6 +46,7 @@ export class WebRtcService {
   private setupChannel(channel: RTCDataChannel) {
     this.channel = channel;
     channel.binaryType = "arraybuffer";
+    channel.bufferedAmountLowThreshold = BUFFER_LOW;
 
     channel.onopen = () => {
       console.log("[WebRTC] DataChannel open");
@@ -117,22 +120,38 @@ export class WebRtcService {
     await this.pc?.addIceCandidate(candidate);
   }
 
+  private waitForBufferLow(channel: RTCDataChannel): Promise<void> {
+    return new Promise((resolve) => {
+      channel.addEventListener("bufferedamountlow", () => resolve(), {
+        once: true,
+      });
+    });
+  }
+
   async sendFile(file: File) {
-    if (!this.channel || this.channel.readyState !== "open") {
+    const channel = this.channel;
+    if (!channel || channel.readyState !== "open") {
       console.error("[WebRTC] DataChannel is not open");
       return;
     }
 
     console.log("[WebRTC] sending file:", file.name, file.size, "B");
-    this.channel.send(JSON.stringify({ name: file.name, size: file.size }));
+    channel.send(JSON.stringify({ name: file.name, size: file.size }));
 
     const buffer = await file.arrayBuffer();
     const start = performance.now();
     let chunks = 0;
+    let waits = 0;
+    let maxBuffered = 0;
 
     try {
       for (let offset = 0; offset < buffer.byteLength; offset += CHUNK_SIZE) {
-        this.channel.send(buffer.slice(offset, offset + CHUNK_SIZE));
+        if (channel.bufferedAmount > BUFFER_HIGH) {
+          waits++;
+          await this.waitForBufferLow(channel);
+        }
+        channel.send(buffer.slice(offset, offset + CHUNK_SIZE));
+        maxBuffered = Math.max(maxBuffered, channel.bufferedAmount);
         chunks++;
       }
     } catch (error) {
@@ -140,7 +159,7 @@ export class WebRtcService {
         "[WebRTC] send failed at chunk",
         chunks,
         "bufferedAmount:",
-        this.channel.bufferedAmount,
+        channel.bufferedAmount,
         "B",
         error,
       );
@@ -148,12 +167,14 @@ export class WebRtcService {
     }
 
     console.log(
-      "[WebRTC] queued",
+      "[WebRTC] sent",
       chunks,
       "chunks in",
       Math.round(performance.now() - start),
-      "ms, bufferedAmount:",
-      this.channel.bufferedAmount,
+      "ms, waits:",
+      waits,
+      "max bufferedAmount:",
+      maxBuffered,
       "B",
     );
   }
