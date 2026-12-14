@@ -8,11 +8,15 @@ export interface ReceivedFile {
   url: string;
 }
 
+const CHUNK_SIZE = 16 * 1024;
+
 export class WebRtcService {
   private pc: RTCPeerConnection | null = null;
   private channel: RTCDataChannel | null = null;
   private sendSignal: (type: SignalType, payload: unknown) => void;
   private incomingMeta: { name: string; size: number } | null = null;
+  private receivedChunks: ArrayBuffer[] = [];
+  private receivedBytes = 0;
   onFileReceived: ((file: ReceivedFile) => void) | null = null;
 
   constructor(sendSignal: (type: SignalType, payload: unknown) => void) {
@@ -48,17 +52,35 @@ export class WebRtcService {
     channel.onmessage = (event) => {
       if (typeof event.data === "string") {
         this.incomingMeta = JSON.parse(event.data);
+        this.receivedChunks = [];
+        this.receivedBytes = 0;
         console.log("[WebRTC] incoming file:", this.incomingMeta);
         return;
       }
 
-      const buffer = event.data as ArrayBuffer;
+      const chunk = event.data as ArrayBuffer;
+      this.receivedChunks.push(chunk);
+      this.receivedBytes += chunk.byteLength;
+
+      if (!this.incomingMeta || this.receivedBytes < this.incomingMeta.size) {
+        return;
+      }
+
       const file: ReceivedFile = {
-        name: this.incomingMeta?.name ?? "file",
-        size: buffer.byteLength,
-        url: URL.createObjectURL(new Blob([buffer])),
+        name: this.incomingMeta.name,
+        size: this.receivedBytes,
+        url: URL.createObjectURL(new Blob(this.receivedChunks)),
       };
-      console.log("[WebRTC] file received:", file.name, file.size, "B");
+      console.log(
+        "[WebRTC] file received:",
+        file.name,
+        file.size,
+        "B in",
+        this.receivedChunks.length,
+        "chunks",
+      );
+      this.receivedChunks = [];
+      this.receivedBytes = 0;
       this.onFileReceived?.(file);
     };
 
@@ -106,11 +128,33 @@ export class WebRtcService {
 
     const buffer = await file.arrayBuffer();
     const start = performance.now();
-    this.channel.send(buffer);
+    let chunks = 0;
+
+    try {
+      for (let offset = 0; offset < buffer.byteLength; offset += CHUNK_SIZE) {
+        this.channel.send(buffer.slice(offset, offset + CHUNK_SIZE));
+        chunks++;
+      }
+    } catch (error) {
+      console.error(
+        "[WebRTC] send failed at chunk",
+        chunks,
+        "bufferedAmount:",
+        this.channel.bufferedAmount,
+        "B",
+        error,
+      );
+      return;
+    }
+
     console.log(
-      "[WebRTC] send() returned after",
+      "[WebRTC] queued",
+      chunks,
+      "chunks in",
       Math.round(performance.now() - start),
-      "ms",
+      "ms, bufferedAmount:",
+      this.channel.bufferedAmount,
+      "B",
     );
   }
 
