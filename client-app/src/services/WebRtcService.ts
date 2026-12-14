@@ -8,6 +8,8 @@ export interface ReceivedFile {
   url: string;
 }
 
+const CHUNK_SIZE = 16 * 1024;
+
 export class WebRtcService {
   private pc: RTCPeerConnection | null = null;
   private channel: RTCDataChannel | null = null;
@@ -106,11 +108,33 @@ export class WebRtcService {
 
     const buffer = await file.arrayBuffer();
     const start = performance.now();
-    this.channel.send(buffer);
+    let chunks = 0;
+
+    try {
+      for (let offset = 0; offset < buffer.byteLength; offset += CHUNK_SIZE) {
+        this.channel.send(buffer.slice(offset, offset + CHUNK_SIZE));
+        chunks++;
+      }
+    } catch (error) {
+      console.error(
+        "[WebRTC] send failed at chunk",
+        chunks,
+        "bufferedAmount:",
+        this.channel.bufferedAmount,
+        "B",
+        error,
+      );
+      return;
+    }
+
     console.log(
-      "[WebRTC] send() returned after",
+      "[WebRTC] queued",
+      chunks,
+      "chunks in",
       Math.round(performance.now() - start),
-      "ms",
+      "ms, bufferedAmount:",
+      this.channel.bufferedAmount,
+      "B",
     );
   }
 
