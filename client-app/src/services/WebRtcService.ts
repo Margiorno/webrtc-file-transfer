@@ -24,7 +24,6 @@ export class WebRtcService {
       console.log("[WebRTC] connectionState:", this.pc?.connectionState);
     };
 
-    // Strona Gościa: kanał danych tworzy Host, Gość go tylko odbiera
     this.pc.ondatachannel = (event) => {
       this.setupChannel(event.channel);
     };
