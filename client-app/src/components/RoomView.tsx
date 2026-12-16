@@ -8,8 +8,8 @@ import { WaitingForGuestStep } from "./room/WaitingForGuestStep";
 import { HostApprovalStep } from "./room/HostApprovalStep";
 import { TwoFactorStep } from "./room/TwoFactorStep";
 import { RoomStatusBanner } from "./room/RoomStatusBanner";
-import { TransferStep } from './room/TransferStep';
-import type { ReceivedFile } from '../services/WebRtcService';
+import { TransferStep } from "./room/TransferStep";
+import type { ReceivedFile } from "../services/WebRtcService";
 
 interface RoomViewProps {
   role: "HOST" | "GUEST";
