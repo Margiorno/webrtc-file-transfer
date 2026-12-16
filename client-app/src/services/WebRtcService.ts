@@ -142,19 +142,21 @@ export class WebRtcService {
     console.log("[WebRTC] sending file:", file.name, file.size, "B");
     channel.send(JSON.stringify({ name: file.name, size: file.size }));
 
-    const buffer = await file.arrayBuffer();
     const start = performance.now();
     let chunks = 0;
     let waits = 0;
     let maxBuffered = 0;
 
     try {
-      for (let offset = 0; offset < buffer.byteLength; offset += CHUNK_SIZE) {
+      for (let offset = 0; offset < file.size; offset += CHUNK_SIZE) {
         if (channel.bufferedAmount > BUFFER_HIGH) {
           waits++;
           await this.waitForBufferLow(channel);
         }
-        channel.send(buffer.slice(offset, offset + CHUNK_SIZE));
+        const chunk = await file
+          .slice(offset, offset + CHUNK_SIZE)
+          .arrayBuffer();
+        channel.send(chunk);
         maxBuffered = Math.max(maxBuffered, channel.bufferedAmount);
         chunks++;
       }
