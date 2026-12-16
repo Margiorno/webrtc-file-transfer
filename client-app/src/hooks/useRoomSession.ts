@@ -1,7 +1,11 @@
 import { useState, useEffect } from "react";
 import { roomApiService } from "../services/RoomApiService";
 import { signalingService } from "../services/SignalingService";
-import { webRtcService, type ReceivedFile } from "../services/WebRtcService";
+import {
+  webRtcService,
+  IDLE_TRANSFER,
+  type TransferState,
+} from "../services/WebRtcService";
 import type {
   ClientId,
   ClientSecret,
@@ -31,7 +35,7 @@ export function useRoomSession() {
   const [guestTwoFactorOptions, setGuestTwoFactorOptions] = useState<string[]>(
     [],
   );
-  const [receivedFile, setReceivedFile] = useState<ReceivedFile | null>(null);
+  const [transfer, setTransfer] = useState<TransferState>(IDLE_TRANSFER);
 
   useEffect(() => {
     const unsubscribe = signalingService.onMessage((msg) => {
@@ -91,9 +95,9 @@ export function useRoomSession() {
   }, [role, roomState]);
 
   useEffect(() => {
-    webRtcService.onFileReceived = setReceivedFile;
+    webRtcService.onTransferUpdate = setTransfer;
     return () => {
-      webRtcService.onFileReceived = null;
+      webRtcService.onTransferUpdate = null;
     };
   }, []);
 
@@ -202,9 +206,10 @@ export function useRoomSession() {
     }
   };
 
-  const sendFile = (file: File) => {
-    webRtcService.sendFile(file);
-  };
+  const sendFile = (file: File) => webRtcService.offerFile(file);
+  const acceptFile = () => webRtcService.acceptFile();
+  const declineFile = () => webRtcService.declineFile();
+  const resetTransfer = () => webRtcService.resetTransfer();
 
   const leaveRoom = () => {
     webRtcService.close();
@@ -219,7 +224,7 @@ export function useRoomSession() {
     setGuestMetadata(null);
     setHostTwoFactorCode(null);
     setGuestTwoFactorOptions([]);
-    setReceivedFile(null);
+    setTransfer(IDLE_TRANSFER);
   };
 
   return {
@@ -237,7 +242,10 @@ export function useRoomSession() {
     resolveJoin,
     submit2FA,
     leaveRoom,
-    receivedFile,
+    transfer,
+    acceptFile,
+    declineFile,
+    resetTransfer,
     sendFile,
   };
 }

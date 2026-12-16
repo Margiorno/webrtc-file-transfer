@@ -61,7 +61,10 @@ function App() {
             onResolveJoin={session.resolveJoin}
             onSubmit2FA={session.submit2FA}
             onLeaveRoom={session.leaveRoom}
-            receivedFile={session.receivedFile}
+            transfer={session.transfer}
+            onAcceptFile={session.acceptFile}
+            onDeclineFile={session.declineFile}
+            onResetTransfer={session.resetTransfer}
             onSendFile={session.sendFile}
           />
         ) : (

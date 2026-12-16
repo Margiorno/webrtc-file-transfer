@@ -9,7 +9,7 @@ import { HostApprovalStep } from "./room/HostApprovalStep";
 import { TwoFactorStep } from "./room/TwoFactorStep";
 import { RoomStatusBanner } from "./room/RoomStatusBanner";
 import { TransferStep } from "./room/TransferStep";
-import type { ReceivedFile } from "../services/WebRtcService";
+import type { TransferState } from "../services/WebRtcService";
 
 interface RoomViewProps {
   role: "HOST" | "GUEST";
@@ -22,7 +22,10 @@ interface RoomViewProps {
   onResolveJoin: (decision: JoinDecision) => void;
   onSubmit2FA: (selectedCode: string) => void;
   onLeaveRoom: () => void;
-  receivedFile: ReceivedFile | null;
+  transfer: TransferState;
+  onAcceptFile: () => void;
+  onDeclineFile: () => void;
+  onResetTransfer: () => void;
   onSendFile: (file: File) => void;
 }
 
@@ -37,7 +40,10 @@ export function RoomView({
   onResolveJoin,
   onSubmit2FA,
   onLeaveRoom,
-  receivedFile,
+  transfer,
+  onAcceptFile,
+  onDeclineFile,
+  onResetTransfer,
   onSendFile,
 }: RoomViewProps) {
   const renderStepContent = () => {
@@ -69,8 +75,11 @@ export function RoomView({
             <RoomStatusBanner state={roomState} onLeaveRoom={onLeaveRoom} />
             <TransferStep
               role={role}
-              receivedFile={receivedFile}
+              transfer={transfer}
               onSendFile={onSendFile}
+              onAcceptFile={onAcceptFile}
+              onDeclineFile={onDeclineFile}
+              onResetTransfer={onResetTransfer}
             />
           </div>
         );
