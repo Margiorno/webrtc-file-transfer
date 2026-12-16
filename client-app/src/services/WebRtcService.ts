@@ -5,7 +5,6 @@ type SignalType = "SDP_OFFER" | "SDP_ANSWER" | "ICE_CANDIDATE";
 export interface ReceivedFile {
   name: string;
   size: number;
-  url: string;
 }
 
 const CHUNK_SIZE = 16 * 1024;
@@ -17,7 +16,8 @@ export class WebRtcService {
   private channel: RTCDataChannel | null = null;
   private sendSignal: (type: SignalType, payload: unknown) => void;
   private incomingMeta: { name: string; size: number } | null = null;
-  private receivedChunks: ArrayBuffer[] = [];
+  private downloadPort: MessagePort | null = null;
+  private receivedCount = 0;
   private receivedBytes = 0;
   private receiveStart = 0;
   onFileReceived: ((file: ReceivedFile) => void) | null = null;
@@ -56,39 +56,40 @@ export class WebRtcService {
     channel.onmessage = (event) => {
       if (typeof event.data === "string") {
         this.incomingMeta = JSON.parse(event.data);
-        this.receivedChunks = [];
         this.receivedBytes = 0;
+        this.receivedCount = 0;
         this.receiveStart = performance.now();
         console.log("[WebRTC] incoming file:", this.incomingMeta);
+        this.startDownload(this.incomingMeta!);
         return;
       }
 
       const chunk = event.data as ArrayBuffer;
-      this.receivedChunks.push(chunk);
       this.receivedBytes += chunk.byteLength;
+      this.receivedCount++;
+      this.downloadPort?.postMessage(chunk, [chunk]);
 
       if (!this.incomingMeta || this.receivedBytes < this.incomingMeta.size) {
         return;
       }
 
-      const file: ReceivedFile = {
-        name: this.incomingMeta.name,
-        size: this.receivedBytes,
-        url: URL.createObjectURL(new Blob(this.receivedChunks)),
-      };
+      this.downloadPort?.postMessage("end");
+      this.downloadPort = null;
+
       console.log(
         "[WebRTC] file received:",
-        file.name,
-        file.size,
+        this.incomingMeta.name,
+        this.receivedBytes,
         "B in",
-        this.receivedChunks.length,
+        this.receivedCount,
         "chunks,",
         Math.round(performance.now() - this.receiveStart),
         "ms",
       );
-      this.receivedChunks = [];
-      this.receivedBytes = 0;
-      this.onFileReceived?.(file);
+      this.onFileReceived?.({
+        name: this.incomingMeta.name,
+        size: this.receivedBytes,
+      });
     };
 
     channel.onerror = (event) => {
@@ -98,6 +99,31 @@ export class WebRtcService {
     channel.onclose = () => {
       console.log("[WebRTC] DataChannel closed");
     };
+  }
+
+  private startDownload(meta: { name: string; size: number }) {
+    const worker = navigator.serviceWorker?.controller;
+    if (!worker) {
+      console.error("[WebRTC] Service Worker is not active");
+      return;
+    }
+
+    const id = crypto.randomUUID();
+    const { port1, port2 } = new MessageChannel();
+    this.downloadPort = port1;
+
+    port1.onmessage = (event) => {
+      if (event.data !== "ready") return;
+      const iframe = document.createElement("iframe");
+      iframe.hidden = true;
+      iframe.src = `/download/${id}`;
+      document.body.appendChild(iframe);
+    };
+
+    worker.postMessage(
+      { type: "start", id, name: meta.name, size: meta.size },
+      [port2],
+    );
   }
 
   async startAsHost() {

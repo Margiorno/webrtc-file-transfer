@@ -7,7 +7,11 @@ interface TransferStepProps {
   onSendFile: (file: File) => void;
 }
 
-export function TransferStep({ role, receivedFile, onSendFile }: TransferStepProps) {
+export function TransferStep({
+  role,
+  receivedFile,
+  onSendFile,
+}: TransferStepProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   if (role === "HOST") {
@@ -38,17 +42,8 @@ export function TransferStep({ role, receivedFile, onSendFile }: TransferStepPro
   }
 
   return (
-    <div className="text-center space-y-3">
-      <p className="text-sm text-stone-700">
-        {receivedFile.name} ({(receivedFile.size / 1024).toFixed(1)} KB)
-      </p>
-      <a
-        href={receivedFile.url}
-        download={receivedFile.name}
-        className="inline-block py-3 px-6 rounded-2xl bg-emerald-700 text-white font-bold"
-      >
-        Download
-      </a>
-    </div>
+    <p className="text-center text-sm text-stone-700">
+      {receivedFile.name} ({(receivedFile.size / 1024).toFixed(1)} KB) saved to Downloads
+    </p>
   );
 }
