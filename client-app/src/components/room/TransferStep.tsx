@@ -1,9 +1,14 @@
 import { useRef, useState, type DragEvent } from "react";
-import type { FileInfo, TransferState } from "../../services/WebRtcService";
+import type {
+  ChannelState,
+  FileInfo,
+  TransferState,
+} from "../../services/WebRtcService";
 import { formatBytes } from "../../utils/format";
 
 interface TransferStepProps {
   role: "HOST" | "GUEST";
+  channelState: ChannelState;
   transfer: TransferState;
   onSendFile: (file: File) => void;
   onAcceptFile: () => void;
@@ -17,10 +22,19 @@ const secondaryButton =
   "w-full py-4 rounded-2xl bg-stone-200 text-stone-800 font-bold hover:bg-stone-300 cursor-pointer transition-colors";
 
 export function TransferStep(props: TransferStepProps) {
-  return props.role === "HOST" ? <HostTransfer {...props} /> : <GuestTransfer {...props} />;
+  return props.role === "HOST" ? (
+    <HostTransfer {...props} />
+  ) : (
+    <GuestTransfer {...props} />
+  );
 }
 
-function HostTransfer({ transfer, onSendFile, onResetTransfer }: TransferStepProps) {
+function HostTransfer({
+  transfer,
+  channelState,
+  onSendFile,
+  onResetTransfer,
+}: TransferStepProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const startOver = () => {
@@ -35,10 +49,10 @@ function HostTransfer({ transfer, onSendFile, onResetTransfer }: TransferStepPro
           <FileDropZone file={selectedFile} onSelect={setSelectedFile} />
           <button
             onClick={() => selectedFile && onSendFile(selectedFile)}
-            disabled={!selectedFile}
+            disabled={!selectedFile || channelState !== "open"}
             className={primaryButton}
           >
-            Send file
+            {channelState === "open" ? "Send file" : "Connecting…"}
           </button>
         </div>
       );
@@ -82,13 +96,20 @@ function HostTransfer({ transfer, onSendFile, onResetTransfer }: TransferStepPro
   }
 }
 
-function GuestTransfer({ transfer, onAcceptFile, onDeclineFile }: TransferStepProps) {
+function GuestTransfer({
+  transfer,
+  channelState,
+  onAcceptFile,
+  onDeclineFile,
+}: TransferStepProps) {
   switch (transfer.phase) {
     case "idle":
     case "declined":
       return (
         <p className="py-10 text-center text-sm text-stone-500">
-          Waiting for the host to send a file…
+          {channelState === "open"
+            ? "Waiting for the host to send a file…"
+            : "Connecting to the host…"}
         </p>
       );
     case "offered":
@@ -117,13 +138,21 @@ function GuestTransfer({ transfer, onAcceptFile, onDeclineFile }: TransferStepPr
     case "transferring":
       return <TransferProgress transfer={transfer} label="Receiving…" />;
     case "done":
-      return <TransferProgress transfer={transfer} label="Saved to Downloads" />;
+      return (
+        <TransferProgress transfer={transfer} label="Saved to Downloads" />
+      );
     case "failed":
       return <ErrorMessage text={transfer.error ?? "The transfer failed."} />;
   }
 }
 
-function FileDropZone({ file, onSelect }: { file: File | null; onSelect: (file: File) => void }) {
+function FileDropZone({
+  file,
+  onSelect,
+}: {
+  file: File | null;
+  onSelect: (file: File) => void;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -140,7 +169,8 @@ function FileDropZone({ file, onSelect }: { file: File | null; onSelect: (file: 
       tabIndex={0}
       onClick={() => inputRef.current?.click()}
       onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") inputRef.current?.click();
+        if (event.key === "Enter" || event.key === " ")
+          inputRef.current?.click();
       }}
       onDragOver={(event) => {
         event.preventDefault();
@@ -149,7 +179,9 @@ function FileDropZone({ file, onSelect }: { file: File | null; onSelect: (file: 
       onDragLeave={() => setDragging(false)}
       onDrop={handleDrop}
       className={`flex flex-col items-center justify-center gap-2 min-h-56 px-6 py-10 rounded-3xl border-2 border-dashed text-center cursor-pointer transition-colors ${
-        dragging ? "border-stone-900 bg-stone-100" : "border-stone-300 bg-stone-50 hover:border-stone-500"
+        dragging
+          ? "border-stone-900 bg-stone-100"
+          : "border-stone-300 bg-stone-50 hover:border-stone-500"
       }`}
     >
       <input
@@ -164,14 +196,20 @@ function FileDropZone({ file, onSelect }: { file: File | null; onSelect: (file: 
       />
       {file ? (
         <>
-          <p className="text-lg font-bold text-stone-900 break-all">{file.name}</p>
+          <p className="text-lg font-bold text-stone-900 break-all">
+            {file.name}
+          </p>
           <p className="text-sm text-stone-500">{formatBytes(file.size)}</p>
-          <p className="text-xs text-stone-400">Click or drop another file to change</p>
+          <p className="text-xs text-stone-400">
+            Click or drop another file to change
+          </p>
         </>
       ) : (
         <>
           <p className="text-lg font-bold text-stone-900">Drop a file here</p>
-          <p className="text-sm text-stone-500">or click to choose one from your device</p>
+          <p className="text-sm text-stone-500">
+            or click to choose one from your device
+          </p>
         </>
       )}
     </div>
@@ -197,9 +235,16 @@ function FileInfoCard({ file }: { file: FileInfo }) {
   );
 }
 
-function TransferProgress({ transfer, label }: { transfer: TransferState; label: string }) {
+function TransferProgress({
+  transfer,
+  label,
+}: {
+  transfer: TransferState;
+  label: string;
+}) {
   const size = transfer.file?.size ?? 0;
-  const percent = size > 0 ? Math.min(100, (transfer.transferred / size) * 100) : 100;
+  const percent =
+    size > 0 ? Math.min(100, (transfer.transferred / size) * 100) : 100;
 
   return (
     <div className="space-y-3">

@@ -9,7 +9,7 @@ import { HostApprovalStep } from "./room/HostApprovalStep";
 import { TwoFactorStep } from "./room/TwoFactorStep";
 import { RoomStatusBanner } from "./room/RoomStatusBanner";
 import { TransferStep } from "./room/TransferStep";
-import type { TransferState } from "../services/WebRtcService";
+import type { ChannelState, TransferState } from "../services/WebRtcService";
 
 interface RoomViewProps {
   role: "HOST" | "GUEST";
@@ -27,6 +27,7 @@ interface RoomViewProps {
   onDeclineFile: () => void;
   onResetTransfer: () => void;
   onSendFile: (file: File) => void;
+  channelState: ChannelState;
 }
 
 export function RoomView({
@@ -45,6 +46,7 @@ export function RoomView({
   onDeclineFile,
   onResetTransfer,
   onSendFile,
+  channelState,
 }: RoomViewProps) {
   const renderStepContent = () => {
     switch (roomState) {
@@ -72,9 +74,14 @@ export function RoomView({
       case "ACTIVE":
         return (
           <div className="space-y-6">
-            <RoomStatusBanner state={roomState} onLeaveRoom={onLeaveRoom} />
+            <RoomStatusBanner
+              state={roomState}
+              channelState={channelState}
+              onLeaveRoom={onLeaveRoom}
+            />
             <TransferStep
               role={role}
+              channelState={channelState}
               transfer={transfer}
               onSendFile={onSendFile}
               onAcceptFile={onAcceptFile}

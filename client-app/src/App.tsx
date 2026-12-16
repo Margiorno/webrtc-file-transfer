@@ -54,6 +54,7 @@ function App() {
             role={session.role}
             roomCode={session.roomCode}
             roomState={session.roomState}
+            channelState={session.channelState}
             isLoading={session.isLoading}
             guestMetadata={session.guestMetadata}
             hostTwoFactorCode={session.hostTwoFactorCode}

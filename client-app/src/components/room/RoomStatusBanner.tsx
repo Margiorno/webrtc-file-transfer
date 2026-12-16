@@ -1,18 +1,42 @@
+import type { ChannelState } from "../../services/WebRtcService";
+
 interface RoomStatusBannerProps {
   state: "ACTIVE" | "CLOSED";
+  channelState?: ChannelState;
   onLeaveRoom: () => void;
 }
 
 export function RoomStatusBanner({
   state,
+  channelState = "connecting",
   onLeaveRoom,
 }: RoomStatusBannerProps) {
   if (state === "ACTIVE") {
+    const badge = {
+      open: {
+        text: "P2P tunnel active",
+        style: "bg-emerald-50 border-emerald-200 text-emerald-800",
+        dot: "bg-emerald-600",
+      },
+      connecting: {
+        text: "Connecting…",
+        style: "bg-amber-50 border-amber-200 text-amber-900",
+        dot: "bg-amber-500 animate-pulse",
+      },
+      closed: {
+        text: "Connection lost",
+        style: "bg-red-50 border-red-200 text-red-800",
+        dot: "bg-red-600",
+      },
+    }[channelState];
+
     return (
       <div className="flex justify-center animate-fade-in">
-        <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
-          <span className="w-2 h-2 rounded-full bg-emerald-600" />
-          P2P tunnel active
+        <span
+          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold ${badge.style}`}
+        >
+          <span className={`w-2 h-2 rounded-full ${badge.dot}`} />
+          {badge.text}
         </span>
       </div>
     );

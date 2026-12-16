@@ -5,6 +5,7 @@ import {
   webRtcService,
   IDLE_TRANSFER,
   type TransferState,
+  type ChannelState,
 } from "../services/WebRtcService";
 import type {
   ClientId,
@@ -36,6 +37,7 @@ export function useRoomSession() {
     [],
   );
   const [transfer, setTransfer] = useState<TransferState>(IDLE_TRANSFER);
+  const [channelState, setChannelState] = useState<ChannelState>("connecting");
 
   useEffect(() => {
     const unsubscribe = signalingService.onMessage((msg) => {
@@ -66,6 +68,7 @@ export function useRoomSession() {
       }
 
       if (msg.type === "JOIN_REJECTED" || msg.type === "PEER_DISCONNECTED") {
+        webRtcService.close();
         setRoomState("CLOSED");
       }
 
@@ -98,6 +101,13 @@ export function useRoomSession() {
     webRtcService.onTransferUpdate = setTransfer;
     return () => {
       webRtcService.onTransferUpdate = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    webRtcService.onChannelStateChange = setChannelState;
+    return () => {
+      webRtcService.onChannelStateChange = null;
     };
   }, []);
 
@@ -225,6 +235,7 @@ export function useRoomSession() {
     setHostTwoFactorCode(null);
     setGuestTwoFactorOptions([]);
     setTransfer(IDLE_TRANSFER);
+    setChannelState("connecting");
   };
 
   return {
@@ -247,5 +258,6 @@ export function useRoomSession() {
     declineFile,
     resetTransfer,
     sendFile,
+    channelState,
   };
 }

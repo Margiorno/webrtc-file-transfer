@@ -38,6 +38,8 @@ export const IDLE_TRANSFER: TransferState = {
   error: null,
 };
 
+export type ChannelState = "connecting" | "open" | "closed";
+
 const DEFAULT_CHUNK_SIZE = 64 * 1024;
 const CHUNK_SIZE =
   (import.meta.env.DEV &&
@@ -60,6 +62,7 @@ export class WebRtcService {
   private lastProgressEmit = 0;
   private transfer: TransferState = IDLE_TRANSFER;
   onTransferUpdate: ((state: TransferState) => void) | null = null;
+  onChannelStateChange: ((state: ChannelState) => void) | null = null;
 
   constructor(sendSignal: (type: SignalType, payload: unknown) => void) {
     this.sendSignal = sendSignal;
@@ -77,7 +80,8 @@ export class WebRtcService {
   }
 
   private reportProgress(transferred: number) {
-    if (performance.now() - this.lastProgressEmit < PROGRESS_INTERVAL_MS) return;
+    if (performance.now() - this.lastProgressEmit < PROGRESS_INTERVAL_MS)
+      return;
     this.setTransfer({ transferred, bytesPerSecond: this.speed(transferred) });
   }
 
@@ -110,6 +114,7 @@ export class WebRtcService {
 
     channel.onopen = () => {
       console.log("[WebRTC] DataChannel open");
+      this.onChannelStateChange?.("open");
     };
 
     channel.onmessage = (event) => {
@@ -126,7 +131,26 @@ export class WebRtcService {
 
     channel.onclose = () => {
       console.log("[WebRTC] DataChannel closed");
+      this.handleChannelClosed();
     };
+  }
+
+  private handleChannelClosed() {
+    this.onChannelStateChange?.("closed");
+    this.downloadPort?.postMessage("abort");
+    this.downloadPort = null;
+    this.incomingFile = null;
+    this.pendingFile = null;
+
+    if (
+      this.transfer.phase === "offered" ||
+      this.transfer.phase === "transferring"
+    ) {
+      this.setTransfer({
+        phase: "failed",
+        error: "The other side disconnected.",
+      });
+    }
   }
 
   private handleControl(message: ControlMessage) {
@@ -134,7 +158,11 @@ export class WebRtcService {
       case "offer":
         this.incomingFile = message.file;
         console.log("[WebRTC] incoming file:", message.file);
-        this.setTransfer({ ...IDLE_TRANSFER, phase: "offered", file: message.file });
+        this.setTransfer({
+          ...IDLE_TRANSFER,
+          phase: "offered",
+          file: message.file,
+        });
         break;
       case "accept":
         if (this.pendingFile) void this.sendFile(this.pendingFile);
@@ -146,7 +174,11 @@ export class WebRtcService {
       case "complete": {
         const size = this.transfer.file?.size ?? 0;
         this.pendingFile = null;
-        this.setTransfer({ phase: "done", transferred: size, bytesPerSecond: this.speed(size) });
+        this.setTransfer({
+          phase: "done",
+          transferred: size,
+          bytesPerSecond: this.speed(size),
+        });
         break;
       }
     }
@@ -241,11 +273,19 @@ export class WebRtcService {
     const channel = this.channel;
     if (!channel || channel.readyState !== "open") {
       console.error("[WebRTC] DataChannel is not open");
-      this.setTransfer({ ...IDLE_TRANSFER, phase: "failed", error: "The connection is not open." });
+      this.setTransfer({
+        ...IDLE_TRANSFER,
+        phase: "failed",
+        error: "The connection is not open.",
+      });
       return;
     }
 
-    const info: FileInfo = { name: file.name, size: file.size, type: file.type };
+    const info: FileInfo = {
+      name: file.name,
+      size: file.size,
+      type: file.type,
+    };
     this.pendingFile = file;
     this.sendControl({ type: "offer", file: info });
     console.log("[WebRTC] offered file:", file.name, file.size, "B");
@@ -261,7 +301,11 @@ export class WebRtcService {
     this.transferStart = performance.now();
     this.startDownload(file);
     this.sendControl({ type: "accept" });
-    this.setTransfer({ phase: "transferring", transferred: 0, bytesPerSecond: 0 });
+    this.setTransfer({
+      phase: "transferring",
+      transferred: 0,
+      bytesPerSecond: 0,
+    });
 
     if (file.size === 0) this.finishReceiving(file);
   }
@@ -280,22 +324,33 @@ export class WebRtcService {
 
   private waitForBufferLow(channel: RTCDataChannel): Promise<void> {
     return new Promise((resolve) => {
-      channel.addEventListener("bufferedamountlow", () => resolve(), {
-        once: true,
-      });
+      const done = () => {
+        channel.removeEventListener("bufferedamountlow", done);
+        channel.removeEventListener("close", done);
+        resolve();
+      };
+      channel.addEventListener("bufferedamountlow", done);
+      channel.addEventListener("close", done);
     });
   }
 
   private async sendFile(file: File) {
     const channel = this.channel;
     if (!channel || channel.readyState !== "open") {
-      this.setTransfer({ phase: "failed", error: "The connection is not open." });
+      this.setTransfer({
+        phase: "failed",
+        error: "The connection is not open.",
+      });
       return;
     }
 
     console.log("[WebRTC] sending file:", file.name, file.size, "B");
     this.transferStart = performance.now();
-    this.setTransfer({ phase: "transferring", transferred: 0, bytesPerSecond: 0 });
+    this.setTransfer({
+      phase: "transferring",
+      transferred: 0,
+      bytesPerSecond: 0,
+    });
 
     let chunks = 0;
     let waits = 0;
@@ -316,6 +371,7 @@ export class WebRtcService {
         this.reportProgress(offset + chunk.byteLength - channel.bufferedAmount);
       }
     } catch (error) {
+      if (this.channel !== channel) return;
       console.error(
         "[WebRTC] send failed at chunk",
         chunks,
@@ -342,8 +398,18 @@ export class WebRtcService {
   }
 
   close() {
-    this.channel?.close();
-    this.pc?.close();
+    if (this.channel) {
+      this.channel.onopen = null;
+      this.channel.onclose = null;
+      this.channel.onmessage = null;
+      this.channel.onerror = null;
+      this.channel.close();
+    }
+    if (this.pc) {
+      this.pc.onconnectionstatechange = null;
+      this.pc.close();
+    }
+    this.downloadPort?.postMessage("abort");
     this.channel = null;
     this.pc = null;
     this.pendingFile = null;
