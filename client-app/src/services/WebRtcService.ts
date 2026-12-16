@@ -7,7 +7,11 @@ export interface ReceivedFile {
   size: number;
 }
 
-const CHUNK_SIZE = 16 * 1024;
+const DEFAULT_CHUNK_SIZE = 64 * 1024;
+const CHUNK_SIZE =
+  (import.meta.env.DEV &&
+    Number(new URLSearchParams(location.search).get("chunk"))) ||
+  DEFAULT_CHUNK_SIZE;
 const BUFFER_HIGH = 8 * 1024 * 1024;
 const BUFFER_LOW = 1024 * 1024;
 
