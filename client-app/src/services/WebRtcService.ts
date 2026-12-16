@@ -356,6 +356,20 @@ export class WebRtcService {
     let waits = 0;
     let maxBuffered = 0;
 
+    let queued = 0;
+    const progressTimer = setInterval(() => {
+      if (
+        this.transfer.phase !== "transferring" ||
+        channel.readyState !== "open"
+      ) {
+        clearInterval(progressTimer);
+        return;
+      }
+      const sent = queued - channel.bufferedAmount;
+      this.setTransfer({ transferred: sent, bytesPerSecond: this.speed(sent) });
+      if (sent >= file.size) clearInterval(progressTimer);
+    }, PROGRESS_INTERVAL_MS);
+
     try {
       for (let offset = 0; offset < file.size; offset += CHUNK_SIZE) {
         if (channel.bufferedAmount > BUFFER_HIGH) {
@@ -368,9 +382,10 @@ export class WebRtcService {
         channel.send(chunk);
         maxBuffered = Math.max(maxBuffered, channel.bufferedAmount);
         chunks++;
-        this.reportProgress(offset + chunk.byteLength - channel.bufferedAmount);
+        queued += chunk.byteLength;
       }
     } catch (error) {
+      clearInterval(progressTimer);
       if (this.channel !== channel) return;
       console.error(
         "[WebRTC] send failed at chunk",
