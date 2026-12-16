@@ -1,21 +1,19 @@
 interface RoomStatusBannerProps {
-  state: 'ACTIVE' | 'CLOSED';
+  state: "ACTIVE" | "CLOSED";
   onLeaveRoom: () => void;
 }
 
-export function RoomStatusBanner({ state, onLeaveRoom }: RoomStatusBannerProps) {
-  if (state === 'ACTIVE') {
+export function RoomStatusBanner({
+  state,
+  onLeaveRoom,
+}: RoomStatusBannerProps) {
+  if (state === "ACTIVE") {
     return (
-      <div className="py-8 text-center space-y-5 animate-fade-in">
-        <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto text-2xl font-bold">
-          ✓
-        </div>
-        <div className="space-y-1.5">
-          <h3 className="text-2xl font-extrabold text-stone-900">Tunnel Active</h3>
-          <p className="text-sm text-stone-500 max-w-xs mx-auto leading-relaxed">
-            Both peers are verified. Ready for direct P2P WebRTC DataChannel streaming.
-          </p>
-        </div>
+      <div className="flex justify-center animate-fade-in">
+        <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
+          <span className="w-2 h-2 rounded-full bg-emerald-600" />
+          P2P tunnel active
+        </span>
       </div>
     );
   }
