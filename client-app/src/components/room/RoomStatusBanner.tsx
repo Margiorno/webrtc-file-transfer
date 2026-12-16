@@ -1,21 +1,43 @@
+import type { ChannelState } from "../../services/WebRtcService";
+
 interface RoomStatusBannerProps {
-  state: 'ACTIVE' | 'CLOSED';
+  state: "ACTIVE" | "CLOSED";
+  channelState?: ChannelState;
   onLeaveRoom: () => void;
 }
 
-export function RoomStatusBanner({ state, onLeaveRoom }: RoomStatusBannerProps) {
-  if (state === 'ACTIVE') {
+export function RoomStatusBanner({
+  state,
+  channelState = "connecting",
+  onLeaveRoom,
+}: RoomStatusBannerProps) {
+  if (state === "ACTIVE") {
+    const badge = {
+      open: {
+        text: "P2P tunnel active",
+        style: "bg-emerald-50 border-emerald-200 text-emerald-800",
+        dot: "bg-emerald-600",
+      },
+      connecting: {
+        text: "Connecting…",
+        style: "bg-amber-50 border-amber-200 text-amber-900",
+        dot: "bg-amber-500 animate-pulse",
+      },
+      closed: {
+        text: "Connection lost",
+        style: "bg-red-50 border-red-200 text-red-800",
+        dot: "bg-red-600",
+      },
+    }[channelState];
+
     return (
-      <div className="py-8 text-center space-y-5 animate-fade-in">
-        <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto text-2xl font-bold">
-          ✓
-        </div>
-        <div className="space-y-1.5">
-          <h3 className="text-2xl font-extrabold text-stone-900">Tunnel Active</h3>
-          <p className="text-sm text-stone-500 max-w-xs mx-auto leading-relaxed">
-            Both peers are verified. Ready for direct P2P WebRTC DataChannel streaming.
-          </p>
-        </div>
+      <div className="flex justify-center animate-fade-in">
+        <span
+          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold ${badge.style}`}
+        >
+          <span className={`w-2 h-2 rounded-full ${badge.dot}`} />
+          {badge.text}
+        </span>
       </div>
     );
   }
