@@ -90,7 +90,9 @@ export class WebRtcService {
   }
 
   private createPeerConnection() {
-    this.pc = new RTCPeerConnection();
+    this.pc = new RTCPeerConnection({
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+    });
 
     this.pc.onicecandidate = (event) => {
       if (event.candidate) {
