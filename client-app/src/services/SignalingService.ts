@@ -45,7 +45,7 @@ export class SignalingService {
           console.log(
             "[SignalingService] Authentication successful. Connection established.",
           );
-          this.saveSessionCredentials(roomCode, clientId, clientSecret); // <-- brakowało tego wywołania
+          this.saveSessionCredentials(roomCode, clientId, clientSecret);
           resolve();
         } else if (message.type === "ERROR") {
           reject(new Error(JSON.stringify(message.payload)));
