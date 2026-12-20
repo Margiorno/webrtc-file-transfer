@@ -1,0 +1,5 @@
+node_modules/
+*.bin
+__pycache__/
+*.csv
+*.png
